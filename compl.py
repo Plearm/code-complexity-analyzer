@@ -15,6 +15,7 @@ import joblib
 import ast
 import re
 import json
+import csv
 import os
 from datetime import datetime
 import matplotlib.pyplot as plt
@@ -582,6 +583,7 @@ class AICodeAnalyzerGUI:
             ("📋 Вставить код", self.paste_code, "#fab387"),
             ("🗑️ Очистить", self.clear_code, self.secondary),
             ("💾 Сохранить", self.save_results, self.primary),
+            ("📊 Экспорт CSV", self.save_results_to_csv, self.success),
             ("📊 Метрики модели", self.show_model_stats, self.success),
             ("📜 История", self.show_history, "#fab387")
         ]
@@ -1232,7 +1234,40 @@ class DataProcessor:
                 messagebox.showinfo("Успех", f"Сохранено в {filename}")
             except Exception as e:
                 messagebox.showerror("Ошибка", str(e))
+    def save_results_to_csv(self):
+        """Сохранение результатов анализа в CSV"""
+        if not self.current_result:
+            messagebox.showwarning("Предупреждение", "Нет результатов для сохранения")
+            return
 
+        filename = filedialog.asksaveasfilename(
+            defaultextension=".csv",
+            filetypes=[("CSV files", "*.csv"), ("All files", "*.*")]
+        )
+        if filename:
+            try:
+                result = self.current_result
+                metrics = result['metrics']
+                with open(filename, 'w', newline='', encoding='utf-8-sig') as f:
+                    writer = csv.writer(f, delimiter=';')
+                    writer.writerow(["Показатель", "Значение"])
+                    writer.writerow(["Оценка сложности", result['score']])
+                    writer.writerow(["Уровень", result['level']])
+                    writer.writerow(["Уверенность, %", result['confidence']])
+                    writer.writerow(["Цикломатическая сложность", metrics['cyclomatic']])
+                    writer.writerow(["Когнитивная сложность", metrics['cognitive']])
+                    writer.writerow(["Строки кода", metrics['lines']])
+                    writer.writerow(["Глубина вложенности", metrics['nesting']])
+                    writer.writerow(["Зависимости", metrics['dependencies']])
+                    writer.writerow(["Объём Холстеда", metrics['halstead']['volume']])
+                    writer.writerow(["Сложность Холстеда", metrics['halstead']['difficulty']])
+                    writer.writerow(["Трудоёмкость Холстеда", metrics['halstead']['effort']])
+                    writer.writerow(["Соотношение комментариев", metrics['comment_ratio']])
+                    for model, pred in result['model_predictions'].items():
+                        writer.writerow([f"Предсказание {model}", pred])
+                messagebox.showinfo("Успех", f"CSV сохранён в {filename}")
+            except Exception as e:
+                messagebox.showerror("Ошибка", str(e))
     def show_history(self):
         if not self.analysis_history:
             messagebox.showinfo("История", "История пуста")
