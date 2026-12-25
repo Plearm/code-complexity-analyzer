@@ -45,7 +45,7 @@ class NeuralCodeAnalyzer:
             'cyclomatic', 'cognitive', 'lines', 'nesting',
             'dependencies', 'operators', 'identifiers',
             'halstead_volume', 'halstead_difficulty', 'halstead_effort',
-            'comment_ratio', 'function_count', 'class_count', 'lambda_count'
+            'comment_ratio', 'function_count', 'class_count', 'avg_function_length', 'lambda_count'
         ]
 
         self._init_models()
@@ -322,6 +322,7 @@ class NeuralCodeAnalyzer:
         comment_ratio = self._calculate_comment_ratio(code)
         function_count = self._count_functions(code)
         class_count = self._count_classes(code)
+        avg_func_len = self._calculate_avg_function_length(code)
         lambda_count = self._count_lambdas(code)
 
         halstead_effort = min(halstead['effort'], 10000)
@@ -330,7 +331,7 @@ class NeuralCodeAnalyzer:
             cyclomatic, cognitive, lines, nesting, dependencies,
             operators, identifiers,
             halstead['volume'], halstead['difficulty'], halstead_effort,
-            comment_ratio, function_count, class_count, lambda_count
+            comment_ratio, function_count, class_count,avg_func_len, lambda_count
         ]])
 
         return features, {
@@ -345,6 +346,7 @@ class NeuralCodeAnalyzer:
             'comment_ratio': comment_ratio,
             'function_count': function_count,
             'class_count': class_count,
+            'avg_function_length': avg_func_len
             'lambda_count': lambda_count
         }
     def predict_complexity(self, code):
@@ -510,6 +512,18 @@ class NeuralCodeAnalyzer:
 
     def _count_functions(self, code):
         return len(re.findall(r'\bdef\s+(\w+)\s*\(', code))
+    def _calculate_avg_function_length(self, code):
+        """Средняя длина функции (строк)"""
+        lines = code.split('\n')
+        func_starts = [i for i, l in enumerate(lines) if re.match(r'\s*def\s+\w+\s*\(', l)]
+        if not func_starts:
+            return 0
+        lengths = []
+        for idx, start in enumerate(func_starts):
+            end = func_starts[idx + 1] if idx + 1 < len(func_starts) else len(lines)
+            block = [l for l in lines[start:end] if l.strip()]
+            lengths.append(len(block))
+        return round(sum(lengths) / len(lengths), 2)
 
     def _count_classes(self, code):
         return len(re.findall(r'\bclass\s+(\w+)\s*[:\(]', code))
