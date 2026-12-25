@@ -132,6 +132,7 @@ class NeuralCodeAnalyzer:
             comment_ratio = np.random.beta(2, 5) * 0.3
             function_count = min(max(np.random.normal(4.2, 3.1), 0), 15)
             class_count = min(max(np.random.normal(1.8, 1.4), 0), 8)
+            avg_function_length = min(max(np.random.normal(8.5, 4.2), 1), 30)
             lambda_count = min(max(np.random.normal(1.2, 1.1), 0), 5)
 
             # Вычисляем целевую переменную (интегральная оценка сложности 0-100)
@@ -141,6 +142,7 @@ class NeuralCodeAnalyzer:
             target += min(lines / 60, 1) * 15
             target += min(nesting / 5, 1) * 20
             target += min(dependencies / 8, 1) * 10
+            target += min(avg_function_length / 15, 1) * 5
             target += min(halstead_effort / 5000, 1) * 10
 
             # Добавляем нелинейные взаимодействия
@@ -155,7 +157,7 @@ class NeuralCodeAnalyzer:
 
             data.append([cyclomatic, cognitive, lines, nesting, dependencies,
                          operators, identifiers, halstead_volume, halstead_difficulty,
-                         halstead_effort, comment_ratio, function_count, class_count, lambda_count])
+                         halstead_effort, comment_ratio, function_count, class_count,avg_function_length, lambda_count])
             targets.append(target)
 
         X = np.array(data)
@@ -818,6 +820,7 @@ class AICodeAnalyzerGUI:
             ("💬 Соотношение комментариев", "comment_ratio", "Рекомендуется: 10-20%"),
             ("🔧 Количество функций", "function_count", "Функции в коде"),
             ("🏭 Количество классов", "class_count", "Классы в коде"),
+            ("📏 Средняя длина функции", "avg_function_length", "Рекомендуется: < 10"),
             ("λ Количество лямбд", "lambda_count", "Анонимные функции")
         ]
 
@@ -1017,6 +1020,7 @@ class DataProcessor:
                 'comment_ratio': 'Комментарии',
                 'function_count': 'Функции',
                 'class_count': 'Классы',
+                'avg_function_length': 'Средняя длина функции',
                 'lambda_count': 'Лямбды'
             }
             names_display = [name_mapping.get(n, n) for n in names]
@@ -1110,7 +1114,10 @@ class DataProcessor:
         if metrics['comment_ratio'] < 0.05:
             self.recommendations_text.insert(tk.END,
                                              "💬 Мало комментариев\n   → Добавьте комментарии\n\n", "info")
-
+        if metrics.get('avg_function_length', 0) > 10:
+            self.recommendations_text.insert(tk.END,
+                                             f"📏 Средняя длина функции ({metrics['avg_function_length']}) > 10\n"
+                                             "   → Разбейте длинные функции на более короткие\n\n", "info")
         if result['score'] > 70:
             self.recommendations_text.insert(tk.END,
                                              "🚨 Высокая сложность! Требуется рефакторинг\n\n", "warning")
@@ -1207,6 +1214,7 @@ class DataProcessor:
                     'comment_ratio': 'Комментарии',
                     'function_count': 'Функции',
                     'class_count': 'Классы',
+                    'avg_function_length': 'Средняя длина функции',
                     'lambda_count': 'Лямбды'
                 }.get(name, name)
                 text.insert(tk.END, f"   {name_display}: {val * 100:.1f}%\n")
